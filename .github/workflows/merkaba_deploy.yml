@@ -21,7 +21,7 @@ jobs:
       - name: Initialize Celestial Python Environment
         uses: actions/setup-python@v7
         with:
-          python-version: '3.16'
+          python-version: '3.14'
           allow-prereleases: true
           cache: 'pip'
 
