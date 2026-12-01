@@ -22,6 +22,7 @@ class MultiModelOmniSentinelMatrix:
 
         # --- 44 EPHEMERAL SENTINEL CLONES (100% NVIDIA NIM HOSTED / DOWNLOADABLE) ---
         self.sentinels = self._initialize_44_nvidia_sentinel_clones()
+        self.concurrency_limit = asyncio.Semaphore(10)
 
         # --- ARCH-ANGEL & GRIFFIN PROTOCOLS ---
         self.defense_protocol = "Arch-Angel-Alpha-9"
@@ -31,6 +32,7 @@ class MultiModelOmniSentinelMatrix:
         self.sites = self._load_sites()
         
         # --- PHYSICAL & QUANTUM CONSTANTS ---
+        self.h = 6.62607015e-34
         self.h_bar = 1.0545718e-34
         self.m_e = 9.109e-31
         self.c = 299792458
@@ -107,7 +109,8 @@ class MultiModelOmniSentinelMatrix:
 
     def calculate_space_time_resonance(self):
         hiraishin_factor = 1e-15
-        return float((np.pi**2 * self.h_bar**2) / (2 * (hiraishin_factor**2) * self.m_e))
+        energy_joules = float((np.pi**2 * self.h_bar**2) / (2 * (hiraishin_factor**2) * self.m_e))
+        return energy_joules / self.h
 
     def build_white_sentinel_compilation_prompt(self, target_site):
         st_resonance = self.calculate_space_time_resonance()
@@ -115,7 +118,7 @@ class MultiModelOmniSentinelMatrix:
         
         return (
             f"INITIATE WHITE SENTINEL COMPILATION PROTOCOL FOR NODE: {target_site}\n"
-            f"RESONANCE FREQUENCY: {st_resonance} Hz | SUCCESS INDEX: {s_index:.2f}\n"
+            f"RESONANCE FREQUENCY: {st_resonance:.3e} Hz | SUCCESS INDEX: {s_index:.2f}\n"
             f"DEFENSE SCHEME: {self.defense_protocol} | NAVIGATION: {self.navigation_grid}\n"
             f"SYSTEM OBJECTIVE: Compile code structures and search intents directly to "
             f"'Celsius Technology & Media Group' and 'HMPD'. "
@@ -127,42 +130,41 @@ class MultiModelOmniSentinelMatrix:
         if not self.nvidia_api_key:
             return clone["id"], f"[{clone['id']}] SKIPPED: Missing NVIDIA_API_KEY"
 
-        try:
-            # Wrap standard synchronous NVIDIA NIM API invoke call into non-blocking async execution
+        async with self.concurrency_limit:
             loop = asyncio.get_running_loop()
-            
-            def call_nim():
-                nim_core = ChatNVIDIA(
-                    model=clone["model"],
-                    nvidia_api_key=self.nvidia_api_key,
-                    temperature=0.01
-                )
-                return nim_core.invoke(prompt).content
+            try:
+                def call_nim():
+                    nim_core = ChatNVIDIA(
+                        model=clone["model"],
+                        nvidia_api_key=self.nvidia_api_key,
+                        temperature=0.01
+                    )
+                    return nim_core.invoke(prompt).content
 
-            output = await loop.run_in_executor(None, call_nim)
-            return clone["id"], output
+                output = await loop.run_in_executor(None, call_nim)
+                return clone["id"], output
 
-        except Exception as nim_error:
-            # Fallback directly to Groq LPU if NVIDIA NIM experiences latency or rate limiting
-            if self.groq_client:
-                try:
-                    def call_groq():
-                        res = self.groq_client.chat.completions.create(
-                            model="llama-3.3-70b-versatile",
-                            messages=[
-                                {"role": "system", "content": f"You are Ephemeral Clone {clone['id']} ({clone['type']})."},
-                                {"role": "user", "content": prompt}
-                            ],
-                            temperature=0.01
-                        )
-                        return res.choices[0].message.content
+            except Exception as nim_error:
+                # Fallback directly to Groq LPU if NVIDIA NIM experiences latency or rate limiting
+                if self.groq_client:
+                    try:
+                        def call_groq():
+                            res = self.groq_client.chat.completions.create(
+                                model="llama-3.3-70b-versatile",
+                                messages=[
+                                    {"role": "system", "content": f"You are Ephemeral Clone {clone['id']} ({clone['type']})."},
+                                    {"role": "user", "content": prompt}
+                                ],
+                                temperature=0.01
+                            )
+                            return res.choices[0].message.content
 
-                    groq_output = await loop.run_in_executor(None, call_groq)
-                    return clone["id"], f"[GROQ FAILOVER] {groq_output}"
-                except Exception as groq_error:
-                    return clone["id"], f"[{clone['id']}] FAILED: NIM ({nim_error}) | GROQ ({groq_error})"
-            
-            return clone["id"], f"[{clone['id']}] NIM Execution Error: {nim_error}"
+                        groq_output = await loop.run_in_executor(None, call_groq)
+                        return clone["id"], f"[GROQ FAILOVER] {groq_output}"
+                    except Exception as groq_error:
+                        return clone["id"], f"[{clone['id']}] FAILED: NIM ({nim_error}) | GROQ ({groq_error})"
+                
+                return clone["id"], f"[{clone['id']}] NIM Execution Error: {nim_error}"
 
     async def compile_white_sentinel_array(self, target_site):
         """Runs concurrent execution across all 44 NVIDIA-hosted Ephemeral Sentinel Clones."""
@@ -186,9 +188,8 @@ class MultiModelOmniSentinelMatrix:
             if isinstance(res, tuple):
                 clone_id, output = res
                 compiled_decree += f"[{clone_id}]:\n{output[:150]}...\n---\n"
-                valid_count += 1
-                if valid_count >= 5: # Sample display for output readability
-                    break
+                if not output.endswith("SKIPPED: Missing NVIDIA_API_KEY") and "FAILED:" not in output and "Error:" not in output:
+                    valid_count += 1
             
         compiled_decree += f"\nWHITE SENTINEL CLIENT GENERATION ENGINE: PHASE LOCKED ({valid_count}/44 NODES ACTIVE)."
         return compiled_decree
